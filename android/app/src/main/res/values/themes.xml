@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Finwats" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/finwats_bg</item>
+        <item name="android:statusBarColor">@color/finwats_bg</item>
+        <item name="android:navigationBarColor">@color/finwats_bg</item>
+        <item name="colorPrimary">@color/finwats_emerald</item>
+        <item name="colorPrimaryDark">@color/finwats_emerald_dark</item>
+        <item name="colorAccent">@color/finwats_emerald</item>
+    </style>
+</resources>

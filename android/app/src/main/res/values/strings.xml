@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finwats</string>
+    <string name="offline_title">Unable to connect</string>
+    <string name="offline_desc">Check your internet connection and try again to open Finwats.</string>
+    <string name="retry">Try again</string>
+    <string name="download_started">Downloading file…</string>
+    <string name="file_picker_unavailable">No file picker available on this device.</string>
+    <string name="cannot_open_link">No app available to open this link.</string>
+</resources>

@@ -1,0 +1,89 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.8.2)'
+        required: true
+        default: 'v0.8.2'
+      app_url:
+        description: 'Finwats Web App URL'
+        required: false
+        default: 'https://finwats.vercel.app'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build & Publish Finwats Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/finwats-release.jks
+            echo "FINWATS_KEYSTORE_PATH=/tmp/finwats-release.jks" >> "$GITHUB_ENV"
+            echo "FINWATS_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "FINWATS_KEY_ALIAS=${KEY_ALIAS:-finwats}" >> "$GITHUB_ENV"
+            echo "FINWATS_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore /tmp/finwats-release.jks \
+              -storetype PKCS12 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias finwats \
+              -storepass finwats-release-pass \
+              -keypass finwats-release-pass \
+              -dname "CN=Finwats, OU=Mobile, O=Finwats, C=IN"
+            echo "FINWATS_KEYSTORE_PATH=/tmp/finwats-release.jks" >> "$GITHUB_ENV"
+            echo "FINWATS_KEYSTORE_PASSWORD=finwats-release-pass" >> "$GITHUB_ENV"
+            echo "FINWATS_KEY_ALIAS=finwats" >> "$GITHUB_ENV"
+            echo "FINWATS_KEY_PASSWORD=finwats-release-pass" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed release APK
+        working-directory: android
+        run: |
+          APP_URL="${{ inputs.app_url || 'https://finwats.vercel.app' }}"
+          gradle assembleRelease -PFINWATS_APP_URL="$APP_URL" --no-daemon
+
+      - name: Prepare release asset
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          APK_NAME="finwats-${TAG}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_NAME" --clobber
+          else
+            gh release create "$TAG" "$APK_NAME" \
+              --title "Finwats $TAG" \
+              --notes "Android APK release for Finwats WhatsApp CRM (connects to https://finwats.vercel.app)."
+          fi
